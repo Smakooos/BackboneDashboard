@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block crumb %}<div class="crumb">Reporting</div>{% endblock %}
+{% block content %}
+<div class="banner info"><i class="bi bi-lock"></i><div>
+  <strong>Read-only view.</strong> The application has no user authentication, so settings cannot be changed from the browser.
+  Edit <span class="mono">{{ config.files.config }}</span> (inventory, polling, thresholds) or the environment variables, then restart the collector and the web app.
+  SNMP community strings are never displayed.
+</div></div>
+
+<section class="grid grid-2 mb-section">
+  <div class="panel">
+    <div class="panel-head"><h2>Device inventory</h2></div>
+    <div class="panel-body flush table-wrap">
+      <table class="data-table"><thead><tr><th>Name</th><th>IP address</th><th>Role</th><th>Platform</th></tr></thead><tbody>
+        {% for d in config.devices %}<tr><td class="name"><a href="{{ url_for('device_detail', name=d.name) }}">{{ d.name }}</a></td><td class="mono">{{ d.ip }}</td><td>{{ d.role }}</td><td>{{ d.model }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Polling (SNMPv2c)</h2></div>
+    <div class="panel-body"><dl class="kv">
+      <dt>Polling interval</dt><dd>{{ config.polling.interval_seconds }} s</dd>
+      <dt>SNMP port</dt><dd>{{ config.polling.snmp_port }}</dd>
+      <dt>Timeout / retries</dt><dd>{{ config.polling.timeout_seconds }} s / {{ config.polling.retries }}</dd>
+      <dt>Data considered stale after</dt><dd>{{ config.polling.stale_after_seconds }} s</dd>
+      <dt>Max window for a rate</dt><dd>{{ config.polling.max_rate_window_seconds }} s</dd>
+      <dt>Collection gap threshold</dt><dd>{{ config.polling.gap_seconds|round(0)|int }} s</dd>
+      <dt>Community string</dt><dd>{% if config.snmp_community_configured %}Set via <span class="mono">SNMP_COMMUNITY</span> (hidden){% else %}<span class="muted">Not set in this process — the collector uses its lab default. Set <span class="mono">SNMP_COMMUNITY</span>.</span>{% endif %}</dd>
+      <dt>Reachability source</dt><dd>{{ reachability_source }}</dd>
+    </dl></div>
+  </div>
+</section>
+
+<section class="grid grid-2 mb-section">
+  <div class="panel">
+    <div class="panel-head"><h2>Traffic thresholds</h2></div>
+    <div class="panel-body"><dl class="kv">
+      <dt>Utilization warning</dt><dd>≥ {{ config.thresholds.utilization_warning_pct }} %</dd>
+      <dt>Utilization critical</dt><dd>≥ {{ config.thresholds.utilization_critical_pct }} %</dd>
+      <dt>Absolute warning</dt><dd>≥ {{ config.thresholds.traffic_warning_mbps }} Mbps <span class="small-note">(speed unknown)</span></dd>
+      <dt>Absolute critical</dt><dd>≥ {{ config.thresholds.traffic_critical_mbps }} Mbps <span class="small-note">(speed unknown)</span></dd>
+      <dt>Spike rule</dt><dd>&gt; mean + {{ config.thresholds.spike_sigma }}σ over 24 h, n ≥ {{ config.thresholds.spike_min_samples }}, rate ≥ {{ config.thresholds.spike_min_mbps }} Mbps</dd>
+      <dt>Logical interfaces</dt><dd>{{ config.virtual_prefixes|join(', ') }} <span class="small-note">(excluded from throughput)</span></dd>
+    </dl>
+    <p class="small-note mt-3 mb-0">Utilization is computed only when the router reports <span class="mono">ifHighSpeed</span>. Interface capacity is never assumed.</p>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Data quality</h2></div>
+    <div class="panel-body"><dl class="kv">
+      <dt>Metrics file</dt><dd class="mono">{{ config.files.metrics }} {% if not quality.file_present %}<span class="tag red">missing</span>{% endif %}</dd>
+      <dt>Rows in file</dt><dd>{{ '{:,}'.format(quality.raw_rows or 0) }}</dd>
+      <dt>Usable measurements</dt><dd>{{ '{:,}'.format(quality.usable_rows or 0) }}</dd>
+      <dt>Duplicates merged</dt><dd>{{ '{:,}'.format(quality.duplicate_rows or 0) }}</dd>
+      <dt>Invalid rows rejected</dt><dd>{{ '{:,}'.format(quality.rejected_rows or 0) }}</dd>
+      <dt>Excluded rows</dt><dd>{{ '{:,}'.format(quality.excluded_rows or 0) }}</dd>
+      <dt>Poll log</dt><dd class="mono">{{ config.files.poll_log }}</dd>
+      <dt>Collector state</dt><dd class="mono">{{ config.files.collector_state }}</dd>
+    </dl>
+    {% for ex in quality.exclusions %}
+      <div class="banner warn mt-3 mb-0"><i class="bi bi-funnel"></i><div><strong>Excluded {{ ex.start.replace('T',' ') }} → {{ ex.end.replace('T',' ') }} ({{ ex.rows }} rows).</strong> {{ ex.reason }}</div></div>
+    {% endfor %}
+    {% if quality.error %}<div class="banner crit mt-3 mb-0"><i class="bi bi-exclamation-octagon"></i><div>{{ quality.error }}</div></div>{% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Topology</h2><span class="sub">{{ config.topology_source }}</span></div>
+  <div class="panel-body small-note">Nodes, links and positions are defined in <span class="mono">{{ config.files.config }}</span> → <span class="mono">topology</span>. Update it if the GNS3 project changes.</div>
+</section>
+{% endblock %}

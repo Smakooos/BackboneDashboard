@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel" style="max-width:640px">
+  <div class="panel-body" style="padding:32px">
+    <div class="eyebrow">Error {{ code }}</div>
+    <h2 style="font-size:20px;font-weight:700;margin:8px 0 10px">{{ title }}</h2>
+    <p class="muted mb-4">{{ message }}</p>
+    <a class="btn btn-brand" href="{{ url_for('overview') }}"><i class="bi bi-arrow-left"></i> Back to overview</a>
+  </div>
+</div>
+{% endblock %}

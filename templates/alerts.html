@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block body_attrs %}data-own-freshness="1"{% endblock %}
+{% block crumb %}<div class="crumb">Monitoring</div>{% endblock %}
+{% block content %}
+<section class="grid grid-3 mb-section" id="counts"></section>
+
+<section class="panel mb-section">
+  <div class="panel-head"><h2>Active alerts</h2><span class="sub">Evaluated on the latest collection cycle</span>
+    <div class="tools filters">
+      <select class="form-select form-select-sm" id="sev" aria-label="Severity">
+        <option value="">All severities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option>
+      </select>
+    </div>
+  </div>
+  <div class="panel-body flush" id="active"><div class="empty">Loading…</div></div>
+</section>
+
+<section class="panel mb-section">
+  <div class="panel-head"><h2>Event history</h2><span class="sub" id="evSub">Derived from the stored measurements</span>
+    <div class="tools filters">
+      <div id="range" class="filters"></div>
+      <select class="form-select form-select-sm" id="device" aria-label="Device">
+        <option value="">All devices</option>{% for d in inventory %}<option value="{{ d.name }}">{{ d.name }}</option>{% endfor %}
+      </select>
+      <select class="form-select form-select-sm" id="type" aria-label="Event type">
+        <option value="">All events</option><option value="device_unreachable">Device unreachable</option>
+        <option value="device_recovered">Device recovered</option><option value="interface_down">Interface down</option>
+        <option value="interface_up">Interface up</option><option value="collection_gap">Collection gap</option>
+      </select>
+    </div>
+  </div>
+  <div class="panel-body flush table-wrap table-scroll" style="max-height:60vh">
+    <table class="data-table"><thead><tr><th>Time</th><th>Severity</th><th>Device</th><th>Interface</th><th>Event</th></tr></thead>
+      <tbody id="events"></tbody></table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Alert rules</h2><span class="sub">Every alert comes from one of these explicit rules</span></div>
+  <div class="panel-body flush table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Rule</th><th>Severity</th><th>Condition</th></tr></thead>
+      <tbody>
+        <tr><td class="name">Device unreachable</td><td>Critical</td><td>The router did not answer SNMP in the latest collection cycle.</td></tr>
+        <tr><td class="name">Link down</td><td>Critical</td><td>A port cabled in the GNS3 topology is not operationally up.</td></tr>
+        <tr><td class="name">Interface went down</td><td>Warning</td><td>A non-cabled port changed from up to down during the last 24 h of data. Ports that were always down (unused switch ports) do not alert.</td></tr>
+        <tr><td class="name">Traffic threshold</td><td>Warning / Critical</td><td>Utilization ≥ warning / critical % when the interface speed is reported; otherwise the absolute Mbps thresholds.</td></tr>
+        <tr><td class="name">Traffic spike</td><td>Warning</td><td>Rate &gt; mean + kσ of the same interface over the previous 24 h, with enough samples and above a minimum rate.</td></tr>
+        <tr><td class="name">Monitoring data stale</td><td>Warning</td><td>No collection cycle within the configured freshness window.</td></tr>
+        <tr><td class="name">Rate unknown</td><td>Info</td><td>An up interface has no valid rate in the latest cycle.</td></tr>
+        <tr><td class="name">Data quality</td><td>Info</td><td>Rows excluded, rejected or de-duplicated while loading.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/alerts.js') }}"></script>{% endblock %}

@@ -1,79 +1,75 @@
 {% extends "base.html" %}
-
+{% block crumb %}<div class="crumb">Monitoring</div>{% endblock %}
 {% block content %}
+<section class="panel mb-section">
+  <div class="panel-body d-flex flex-wrap gap-3 align-items-center">
+    <div id="range" class="filters"></div>
+    <select class="form-select form-select-sm" id="device" style="width:auto" aria-label="Device">
+      <option value="">All devices</option>
+      {% for d in inventory %}<option value="{{ d.name }}">{{ d.name }}</option>{% endfor %}
+    </select>
+    <span class="period-note ms-auto" id="periodNote"></span>
+    <a class="btn btn-sm btn-ghost" id="csvLink" href="#"><i class="bi bi-filetype-csv"></i> Export CSV</a>
+  </div>
+</section>
 
-<h2>SNMP Analytics</h2>
+<section class="grid grid-kpi mb-section" id="coverage"></section>
 
-<div class="row g-4 mt-2">
+<section class="panel mb-section">
+  <div class="panel-head"><h2>Traffic evolution</h2><span class="sub" id="evoSub"></span>
+    <div class="tools"><span class="legend-inline"><span><i class="sw in"></i>Inbound</span><span><i class="sw out"></i>Outbound</span></span></div>
+  </div>
+  <div id="evolution"></div>
+</section>
 
-    <div class="col-md-3">
-        <div class="kpi-card">
-            <i class="bi bi-router-fill"></i>
-            <h6>Devices</h6>
-            <h2>{{ stats.total_devices }}</h2>
-        </div>
+<section class="grid grid-2 mb-section">
+  <div class="panel">
+    <div class="panel-head"><h2>Device comparison</h2><span class="sub">Average throughput in period</span></div>
+    <div class="panel-body"><div class="chart-box"><canvas id="compareAvg" aria-label="Average throughput by device"></canvas></div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Peak throughput</h2><span class="sub">Highest cycle value in period</span></div>
+    <div class="panel-body"><div class="chart-box"><canvas id="comparePeak" aria-label="Peak throughput by device"></canvas></div></div>
+  </div>
+</section>
+
+<section class="panel mb-section">
+  <div class="panel-head"><h2>Device statistics</h2><span class="sub" id="devSub"></span></div>
+  <div class="panel-body flush table-wrap">
+    <table class="data-table" id="devTable"><thead><tr>
+      <th data-sort="device">Device</th><th class="num" data-sort="availability_pct">SNMP availability</th>
+      <th class="num" data-sort="in_avg">Avg in</th><th class="num" data-sort="in_min">Min in</th><th class="num" data-sort="in_max">Max in</th><th class="num" data-sort="in_p95">P95 in</th>
+      <th class="num" data-sort="out_avg">Avg out</th><th class="num" data-sort="out_min">Min out</th><th class="num" data-sort="out_max">Max out</th><th class="num" data-sort="out_p95">P95 out</th>
+      <th data-sort="in_peak_at">Peak in at</th></tr></thead>
+      <tbody id="devBody"></tbody></table>
+  </div>
+</section>
+
+<section class="grid grid-2 mb-section">
+  <div class="panel">
+    <div class="panel-head"><h2>Top interfaces by peak</h2><span class="sub">Physical interfaces · max(in, out)</span></div>
+    <div class="panel-body"><div class="chart-box tall"><canvas id="topIf" aria-label="Top interfaces by peak traffic"></canvas></div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Collection gaps</h2><span class="sub" id="gapSub"></span></div>
+    <div class="panel-body flush table-wrap table-scroll" style="max-height:380px">
+      <table class="data-table"><thead><tr><th>From</th><th>To</th><th class="num">Duration</th></tr></thead><tbody id="gaps"></tbody></table>
     </div>
+  </div>
+</section>
 
-    <div class="col-md-3">
-        <div class="kpi-card">
-            <i class="bi bi-arrow-down-circle-fill"></i>
-            <h6>Inbound Avg</h6>
-            <h2>{{ stats.avg_in_mbps|default(0) }} Mbps</h2>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="kpi-card">
-            <i class="bi bi-arrow-up-circle-fill"></i>
-            <h6>Outbound Avg</h6>
-            <h2>{{ stats.avg_out_mbps|default(0) }} Mbps</h2>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="kpi-card">
-            <i class="bi bi-link-45deg"></i>
-            <h6>Interfaces</h6>
-            <h2>{{ stats.total_interfaces|default(0) }}</h2>
-        </div>
-    </div>
-
-</div>
-
-<div class="card p-4 shadow-sm mt-4">
-    <h4>Network Devices — Latest Snapshot</h4>
-    <div class="table-responsive">
-        <table class="table table-striped align-middle">
-            <thead>
-                <tr>
-                    <th>Device</th>
-                    <th>IP</th>
-                    <th>Interfaces</th>
-                    <th>UP</th>
-                    <th>DOWN</th>
-                    <th>CRITICAL</th>
-                    <th>Inbound</th>
-                    <th>Outbound</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in stats.device_breakdown|default([]) %}
-                <tr>
-                    <td>{{ item.device }}</td>
-                    <td>{{ item.ip }}</td>
-                    <td>{{ item.interfaces }}</td>
-                    <td>{{ item.interfaces_up }}</td>
-                    <td>{{ item.interfaces_down }}</td>
-                    <td>{{ item.interfaces_critical }}</td>
-                    <td>{{ item.in_mbps }} Mbps</td>
-                    <td>{{ item.out_mbps }} Mbps</td>
-                    <td>{{ item.status }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
+<section class="panel">
+  <div class="panel-head"><h2>Interface statistics</h2><span class="sub">Uptime = share of samples with ifOperStatus up, while the device answered</span>
+    <div class="tools filters"><input type="search" class="form-control form-control-sm" id="ifSearch" placeholder="Filter…" aria-label="Filter interfaces"></div>
+  </div>
+  <div class="panel-body flush table-wrap table-scroll">
+    <table class="data-table" id="ifTable"><thead><tr>
+      <th data-sort="device">Device</th><th data-sort="interface">Interface</th><th class="num" data-sort="uptime_pct">Uptime</th>
+      <th class="num" data-sort="samples">Samples</th><th class="num" data-sort="known_rate_pct">Known rates</th>
+      <th class="num" data-sort="in_avg">Avg in</th><th class="num" data-sort="in_max">Max in</th>
+      <th class="num" data-sort="out_avg">Avg out</th><th class="num" data-sort="out_max">Max out</th></tr></thead>
+      <tbody id="ifBody"></tbody></table>
+  </div>
+</section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>{% endblock %}

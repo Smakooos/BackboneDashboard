@@ -1,149 +1,92 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-
-<title>Djezzy Backbone Dashboard</title>
-
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
-
-<link rel="stylesheet"
-href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/navbar.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/footer.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title ~ ' · ' if title }}BackboneDashboard</title>
+  <link rel="icon" href="{{ url_for('static', filename='logoDjeezy.png') }}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
 </head>
+<body data-page="{{ active_page }}" {% block body_attrs %}{% endblock %}>
+<div class="app">
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <a class="brand" href="{{ url_for('overview') }}">
+      <span class="brand-mark"><img src="{{ url_for('static', filename='logoDjeezy.png') }}" alt="Djezzy"></span>
+      <span class="brand-text"><strong>BackboneDashboard</strong><span>Network monitoring · OTA</span></span>
+    </a>
 
-<body>
+    <nav class="nav-section">
+      <div class="nav-label">Monitoring</div>
+      {% set nav = [
+        ('overview', 'overview', 'bi-grid-1x2', 'Overview'),
+        ('devices', 'devices', 'bi-hdd-network', 'Devices'),
+        ('interfaces', 'interfaces', 'bi-ethernet', 'Interfaces'),
+        ('analytics', 'analytics', 'bi-graph-up', 'Analytics'),
+        ('alerts', 'alerts', 'bi-bell', 'Alerts & events'),
+      ] %}
+      {% for key, endpoint, icon, label in nav %}
+      <a class="side-link {% if active_page == key %}active{% endif %}" href="{{ url_for(endpoint) }}">
+        <i class="bi {{ icon }}"></i>{{ label }}
+        {% if key == 'alerts' %}<span class="count d-none" id="navAlertCount"></span>{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+    <nav class="nav-section">
+      <div class="nav-label">Reporting</div>
+      <a class="side-link {% if active_page == 'reports' %}active{% endif %}" href="{{ url_for('reports') }}"><i class="bi bi-file-earmark-pdf"></i>Reports</a>
+      <a class="side-link {% if active_page == 'settings' %}active{% endif %}" href="{{ url_for('settings_page') }}"><i class="bi bi-sliders"></i>Configuration</a>
+    </nav>
+    <nav class="nav-section">
+      <div class="nav-label">Project</div>
+      <a class="side-link {% if active_page == 'project' %}active{% endif %}" href="{{ url_for('project') }}"><i class="bi bi-info-circle"></i>About</a>
+      <a class="side-link {% if active_page == 'faq' %}active{% endif %}" href="{{ url_for('faq') }}"><i class="bi bi-question-circle"></i>FAQ</a>
+    </nav>
 
-<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
+    <div class="sidebar-foot">
+      {{ inventory|length }} routers · SNMPv2c · GNS3 lab<br>
+      Network Architecture Department
+    </div>
+  </aside>
+  <div class="backdrop" id="backdrop"></div>
 
-<div class="container">
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-toggle" id="menuToggle" aria-label="Open navigation"><i class="bi bi-list"></i></button>
+      <div>
+        {% block crumb %}{% endblock %}
+        <h1>{{ title }}</h1>
+      </div>
+      <div class="topbar-actions">
+        <span class="fresh-pill" id="freshPill" title="Time of the latest SNMP collection cycle">
+          <span class="dot"></span><span id="freshText">Loading…</span>
+        </span>
+        {% block topbar_tools %}
+        <label class="form-switch-sm form-switch" title="Refresh data every 15 seconds">
+          <input class="form-check-input" type="checkbox" role="switch" id="autoRefresh" checked>
+          <span class="lbl">Auto-refresh</span>
+        </label>
+        <button class="btn-icon" id="refreshBtn" title="Refresh now" aria-label="Refresh now"><i class="bi bi-arrow-clockwise"></i></button>
+        {% endblock %}
+      </div>
+    </header>
 
-<a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('dashboard') }}">
+    <main class="content">
+      <div id="staleBanner"></div>
+      {% block content %}{% endblock %}
+    </main>
 
-<img src="{{ url_for('static', filename='logoDjeezy.png') }}" alt="Djeezy Logo" style="max-width: 40px; height: auto;">
-
-<span class="logo"></span>
-
-Djezzy Backbone Dashboard
-
-</a>
-
-<button class="navbar-toggler"
-data-bs-toggle="collapse"
-data-bs-target="#navbar">
-
-<span class="navbar-toggler-icon"></span>
-
-</button>
-
-<div class="collapse navbar-collapse" id="navbar">
-
-<ul class="navbar-nav ms-auto">
-
-<li class="nav-item">
-<a class="nav-link {% if active_page=='dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
-Dashboard
-</a>
-</li>
-
-<li class="nav-item">
-<a class="nav-link {% if active_page=='analytics' %}active{% endif %}" href="{{ url_for('analytics') }}">
-Analytics
-</a>
-</li>
-
-<li class="nav-item">
-<a class="nav-link {% if active_page=='reports' %}active{% endif %}" href="{{ url_for('reports') }}">
-Reports
-</a>
-</li>
-
-<li class="nav-item">
-<a class="nav-link {% if active_page=='project' %}active{% endif %}" href="{{ url_for('project') }}">
-Project
-</a>
-</li>
-
-<li class="nav-item">
-<a class="nav-link {% if active_page=='faq' %}active{% endif %}" href="{{ url_for('faq') }}">
-FAQ
-</a>
-</li>
-
-</ul>
-
+    <footer class="footer">
+      <span>BackboneDashboard — Network Architecture Department, Optimum Telecom Algérie (Djezzy) · Internship project</span>
+      <span>Developed by <strong>BOUZID Noureddine</strong> · ESI Algiers · nn_bouzid@esi.dz</span>
+    </footer>
+  </div>
 </div>
-
-</div>
-
-</nav>
-
-<div class="container my-5">
-
-{% block content %}
-
-{% endblock %}
-
-</div>
-
-<footer>
-
-<div class="container">
-
-<div class="row">
-
-<div class="col-md-6">
-
-<h5>Djezzy Backbone Dashboard</h5>
-
-<p>
-Academic Internship Project
-</p>
-
-</div>
-
-<div class="col-md-6 text-md-end">
-
-<p>
-
-Developed by
-
-<strong>BOUZID Noureddine</strong>
-
-</p>
-<p>
-
- <strong> contact: nn_bouzid@esi.dz </strong>
-
-</p>
-<p>
-
-ESI - École Nationale Supérieure d'Informatique
-
-</p>
-
-</div>
-
-</div>
-
-</div>
-
-</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
-
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
 </body>
-
 </html>
