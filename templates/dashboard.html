@@ -134,11 +134,58 @@
     </div>
 
     <div class="col-lg-7">
-        <div class="card p-4 shadow-sm h-100">
-            <h4>Interface Status</h4>
-            <p class="text-muted mb-0">The interface chart below identifies each interface by <strong>device / interface</strong>, so identical names are never merged.</p>
+    <div class="card p-4 shadow-sm h-100">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Interface Status</h4>
+
+            <select id="deviceSelector"
+                    class="form-select"
+                    style="width: 180px;">
+                <option value="">Select device</option>
+
+                {% set devices = [] %}
+
+                {% for item in stats.interface_status %}
+                    {% if item.device not in devices %}
+                        {% set _ = devices.append(item.device) %}
+                        <option value="{{ item.device }}">
+                            {{ item.device }}
+                        </option>
+                    {% endif %}
+                {% endfor %}
+            </select>
         </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead>
+                    <tr>
+                        <th>Interface</th>
+                        <th class="text-end">Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="interfaceStatusBody">
+
+                    <tr>
+                        <td colspan="2"
+                            class="text-center text-muted py-4">
+                            Select a device to view its interfaces.
+                        </td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
     </div>
+</div>
+</div>
 
 </div>
 
@@ -162,6 +209,97 @@
         deviceStatusLabels: {{ stats.device_status['labels'] | tojson }},
         deviceStatusValues: {{ stats.device_status['values'] | tojson }}
     };
+</script>
+<script>
+    const interfaceStatusData = {{ stats.interface_status | tojson }};
+
+    const deviceSelector =
+        document.getElementById("deviceSelector");
+
+    const interfaceStatusBody =
+        document.getElementById("interfaceStatusBody");
+
+
+    function displayInterfaces(device) {
+
+        interfaceStatusBody.innerHTML = "";
+
+        if (!device) {
+
+            interfaceStatusBody.innerHTML = `
+                <tr>
+                    <td colspan="2"
+                        class="text-center text-muted py-4">
+                        Select a device to view its interfaces.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+
+        const interfaces = interfaceStatusData.filter(
+            item => item.device === device
+        );
+
+
+        if (interfaces.length === 0) {
+
+            interfaceStatusBody.innerHTML = `
+                <tr>
+                    <td colspan="2"
+                        class="text-center text-muted py-4">
+                        No interface data available.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+
+        interfaces.forEach(item => {
+
+            let badgeClass = "text-bg-danger";
+
+            if (item.status === "UP") {
+                badgeClass = "text-bg-success";
+            }
+            else if (item.status === "DOWN") {
+                badgeClass = "text-bg-secondary";
+            }
+            else if (item.status === "WARNING") {
+                badgeClass = "text-bg-warning";
+            }
+
+
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+                <td>
+                    <strong>${item.interface}</strong>
+                </td>
+
+                <td class="text-end">
+                    <span class="badge ${badgeClass}">
+                        ${item.status}
+                    </span>
+                </td>
+            `;
+
+            interfaceStatusBody.appendChild(row);
+
+        });
+    }
+
+
+    deviceSelector.addEventListener(
+        "change",
+        function () {
+            displayInterfaces(this.value);
+        }
+    );
 </script>
 <script>
     setInterval(() => {

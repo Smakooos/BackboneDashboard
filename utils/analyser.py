@@ -8,6 +8,7 @@ import pandas as pd
 INBOUND_THRESHOLD_MBPS = 80
 OUTBOUND_THRESHOLD_MBPS = 80
 
+
 # Inventory of monitored routers.
 # A router is considered UP when it is present in the latest SNMP data.
 DEVICE_INVENTORY = {
@@ -20,32 +21,73 @@ DEVICE_INVENTORY = {
 
 def empty_statistics():
     """Return the complete template/API contract when no data is available."""
+
     return {
         "total_devices": 0,
         "total_interfaces": 0,
+
         "avg_in_mbps": 0.0,
         "avg_out_mbps": 0.0,
+
+        # Interface status statistics
         "status": {
-            "labels": ["UP", "DOWN", "WARNING", "CRITICAL"],
-            "values": [0, 0, 0, 0],
+            "labels": [
+                "UP",
+                "DOWN",
+                "WARNING",
+                "CRITICAL",
+            ],
+            "values": [
+                0,
+                0,
+                0,
+                0,
+            ],
             "UP": 0,
             "DOWN": 0,
             "WARNING": 0,
             "CRITICAL": 0,
         },
+
+        # Traffic per device
         "device_traffic": {
             "labels": [],
             "inbound": [],
             "outbound": [],
         },
+
+        # Device status statistics
         "device_status": {
-            "labels": ["UP", "DOWN", "WARNING", "CRITICAL"],
-            "values": [0, 0, 0, 0],
+            "labels": [
+                "UP",
+                "DOWN",
+                "WARNING",
+                "CRITICAL",
+            ],
+            "values": [
+                0,
+                0,
+                0,
+                0,
+            ],
+            "UP": 0,
+            "DOWN": 0,
+            "WARNING": 0,
+            "CRITICAL": 0,
         },
+
+        # Interface traffic chart
         "interface_labels": [],
         "interface_in": [],
         "interface_out": [],
+
+        # Interface status table
+        "interface_status": [],
+
+        # Device cards / table
         "device_breakdown": [],
+
+        # Alerts
         "alerts": {
             "high_inbound": 0,
             "high_outbound": 0,
@@ -55,42 +97,76 @@ def empty_statistics():
 
 def _normalize_status(value):
     """Normalize SNMP interface status."""
+
     if pd.isna(value):
         return "CRITICAL"
 
     value_str = str(value).strip().lower()
 
-    if value_str in {"1", "up", "online", "active"}:
+    # SNMP ifOperStatus:
+    # 1 = up
+    if value_str in {
+        "1",
+        "up",
+        "online",
+        "active",
+    }:
         return "UP"
 
-    if value_str in {"2", "down", "offline", "inactive"}:
+    # 2 = down
+    if value_str in {
+        "2",
+        "down",
+        "offline",
+        "inactive",
+    }:
         return "DOWN"
 
-    if value_str in {"3", "warning", "warn", "testing"}:
+    # 3 = testing / warning
+    if value_str in {
+        "3",
+        "warning",
+        "warn",
+        "testing",
+    }:
         return "WARNING"
 
     return "CRITICAL"
 
 
 def _snmp_statistics(df):
+
     latest_snapshot = df.copy()
 
-    # Normalize timestamp.
+    # ---------------------------------------------------------
+    # NORMALIZE TIMESTAMP
+    # ---------------------------------------------------------
+
     if "timestamp" in latest_snapshot.columns:
+
         latest_snapshot["timestamp"] = pd.to_datetime(
             latest_snapshot["timestamp"],
             errors="coerce",
         )
 
-        latest_snapshot = latest_snapshot.sort_values("timestamp")
+        latest_snapshot = latest_snapshot.sort_values(
+            "timestamp"
+        )
 
-        # Keep the latest measurement for every device/interface pair.
+        # Keep the latest measurement for every
+        # device/interface pair.
         latest_snapshot = latest_snapshot.drop_duplicates(
-            subset=["device", "interface"],
+            subset=[
+                "device",
+                "interface",
+            ],
             keep="last",
         )
 
-    # Numeric traffic values.
+    # ---------------------------------------------------------
+    # NUMERIC TRAFFIC VALUES
+    # ---------------------------------------------------------
+
     latest_snapshot["in_mbps"] = pd.to_numeric(
         latest_snapshot["in_mbps"],
         errors="coerce",
@@ -101,22 +177,41 @@ def _snmp_statistics(df):
         errors="coerce",
     ).fillna(0.0)
 
-    # Interface status.
-    latest_snapshot["status"] = latest_snapshot["status"].apply(
-        _normalize_status
+    # ---------------------------------------------------------
+    # INTERFACE STATUS
+    # ---------------------------------------------------------
+
+    latest_snapshot["status"] = (
+        latest_snapshot["status"]
+        .apply(_normalize_status)
     )
 
     # ---------------------------------------------------------
     # INTERFACE STATISTICS
     # ---------------------------------------------------------
 
-    status_counts = latest_snapshot["status"].value_counts().to_dict()
+    status_counts = (
+        latest_snapshot["status"]
+        .value_counts()
+        .to_dict()
+    )
 
     interface_status_values = {
-        "UP": int(status_counts.get("UP", 0)),
-        "DOWN": int(status_counts.get("DOWN", 0)),
-        "WARNING": int(status_counts.get("WARNING", 0)),
-        "CRITICAL": int(status_counts.get("CRITICAL", 0)),
+        "UP": int(
+            status_counts.get("UP", 0)
+        ),
+
+        "DOWN": int(
+            status_counts.get("DOWN", 0)
+        ),
+
+        "WARNING": int(
+            status_counts.get("WARNING", 0)
+        ),
+
+        "CRITICAL": int(
+            status_counts.get("CRITICAL", 0)
+        ),
     }
 
     # ---------------------------------------------------------
@@ -137,77 +232,155 @@ def _snmp_statistics(df):
     for device_name, device_ip in DEVICE_INVENTORY.items():
 
         device_data = latest_snapshot[
-            latest_snapshot["device"].astype(str) == device_name
+            latest_snapshot["device"].astype(str)
+            == device_name
         ].copy()
 
+        # -----------------------------------------------------
+        # NO SNMP DATA
+        # -----------------------------------------------------
+
         if device_data.empty:
-            # No recent SNMP data for this router.
+
             device_status = "DOWN"
 
             device_rows.append({
                 "device": device_name,
                 "ip": device_ip,
+
                 "interfaces": 0,
+
                 "interfaces_up": 0,
+
                 "interfaces_down": 0,
+
                 "interfaces_critical": 0,
+
                 "in_mbps": 0.0,
+
                 "out_mbps": 0.0,
+
                 "status": device_status,
             })
 
             continue
 
-        # Router itself is UP because SNMP data exists.
+        # -----------------------------------------------------
+        # DEVICE IS UP
+        # -----------------------------------------------------
+
         device_status = "UP"
 
+        # Number of UP interfaces
         interfaces_up = int(
-            (device_data["status"] == "UP").sum()
+            (
+                device_data["status"]
+                == "UP"
+            ).sum()
         )
 
+        # Number of DOWN interfaces
         interfaces_down = int(
-            (device_data["status"] == "DOWN").sum()
+            (
+                device_data["status"]
+                == "DOWN"
+            ).sum()
         )
 
+        # Number of CRITICAL interfaces
         interfaces_critical = int(
-            (device_data["status"] == "CRITICAL").sum()
+            (
+                device_data["status"]
+                == "CRITICAL"
+            ).sum()
         )
+
+        # -----------------------------------------------------
+        # DEVICE SUMMARY
+        # -----------------------------------------------------
 
         device_rows.append({
+
             "device": device_name,
+
             "ip": device_ip,
-            "interfaces": int(len(device_data)),
+
+            "interfaces": int(
+                len(device_data)
+            ),
+
             "interfaces_up": interfaces_up,
+
             "interfaces_down": interfaces_down,
+
             "interfaces_critical": interfaces_critical,
+
             "in_mbps": round(
-                float(device_data["in_mbps"].mean()),
+                float(
+                    device_data["in_mbps"]
+                    .mean()
+                ),
                 2,
             ),
+
             "out_mbps": round(
-                float(device_data["out_mbps"].mean()),
+                float(
+                    device_data["out_mbps"]
+                    .mean()
+                ),
                 2,
             ),
+
             "status": device_status,
         })
 
-    device_summary = pd.DataFrame(device_rows)
+    device_summary = pd.DataFrame(
+        device_rows
+    )
 
     # ---------------------------------------------------------
     # DEVICE STATUS COUNTS
     # ---------------------------------------------------------
 
-    device_status_counts = device_summary["status"].value_counts().to_dict()
+    device_status_counts = (
+        device_summary["status"]
+        .value_counts()
+        .to_dict()
+    )
 
     device_status_values = {
-        "UP": int(device_status_counts.get("UP", 0)),
-        "DOWN": int(device_status_counts.get("DOWN", 0)),
-        "WARNING": int(device_status_counts.get("WARNING", 0)),
-        "CRITICAL": int(device_status_counts.get("CRITICAL", 0)),
+
+        "UP": int(
+            device_status_counts.get(
+                "UP",
+                0,
+            )
+        ),
+
+        "DOWN": int(
+            device_status_counts.get(
+                "DOWN",
+                0,
+            )
+        ),
+
+        "WARNING": int(
+            device_status_counts.get(
+                "WARNING",
+                0,
+            )
+        ),
+
+        "CRITICAL": int(
+            device_status_counts.get(
+                "CRITICAL",
+                0,
+            )
+        ),
     }
 
     # ---------------------------------------------------------
-    # INTERFACE CHART
+    # INTERFACE TRAFFIC SUMMARY
     # ---------------------------------------------------------
 
     interface_summary = latest_snapshot[
@@ -221,122 +394,357 @@ def _snmp_statistics(df):
 
     # Interface names can repeat between routers.
     # Prefix with device name so they remain distinct.
+
     interface_summary["label"] = (
-        interface_summary["device"].astype(str)
+        interface_summary["device"]
+        .astype(str)
         + " / "
-        + interface_summary["interface"].astype(str)
+        + interface_summary["interface"]
+        .astype(str)
     )
+
+    # ---------------------------------------------------------
+    # INTERFACE STATUS TABLE
+    # ---------------------------------------------------------
+    #
+    # Used by the Dashboard "Interface Status" section.
+    #
+    # Only:
+    # - Device
+    # - Interface
+    # - Status
+    #
+    # No traffic values here.
+    # ---------------------------------------------------------
+
+    interface_status = [
+
+        {
+            "device": str(
+                row["device"]
+            ),
+
+            "interface": str(
+                row["interface"]
+            ),
+
+            "status": str(
+                row["status"]
+            ),
+        }
+
+        for row in latest_snapshot[
+            [
+                "device",
+                "interface",
+                "status",
+            ]
+        ].to_dict("records")
+    ]
 
     # ---------------------------------------------------------
     # FINAL STATISTICS
     # ---------------------------------------------------------
 
     statistics = {
-        "total_devices": int(len(device_summary)),
 
-        # Number of actual device/interface combinations.
-        "total_interfaces": int(len(latest_snapshot)),
+        # -----------------------------------------------------
+        # GENERAL
+        # -----------------------------------------------------
+
+        "total_devices": int(
+            len(device_summary)
+        ),
+
+        # Number of actual
+        # device/interface combinations.
+        "total_interfaces": int(
+            len(latest_snapshot)
+        ),
 
         "avg_in_mbps": round(
-            float(latest_snapshot["in_mbps"].mean()),
+            float(
+                latest_snapshot["in_mbps"]
+                .mean()
+            ),
             2,
         ),
 
         "avg_out_mbps": round(
-            float(latest_snapshot["out_mbps"].mean()),
+            float(
+                latest_snapshot["out_mbps"]
+                .mean()
+            ),
             2,
         ),
 
-        # Interface status statistics.
+        # -----------------------------------------------------
+        # INTERFACE STATUS
+        # -----------------------------------------------------
+
         "status": {
+
             "labels": [
                 "UP",
                 "DOWN",
                 "WARNING",
                 "CRITICAL",
             ],
+
             "values": [
-                interface_status_values["UP"],
-                interface_status_values["DOWN"],
-                interface_status_values["WARNING"],
-                interface_status_values["CRITICAL"],
+
+                interface_status_values[
+                    "UP"
+                ],
+
+                interface_status_values[
+                    "DOWN"
+                ],
+
+                interface_status_values[
+                    "WARNING"
+                ],
+
+                interface_status_values[
+                    "CRITICAL"
+                ],
             ],
-            "UP": interface_status_values["UP"],
-            "DOWN": interface_status_values["DOWN"],
-            "WARNING": interface_status_values["WARNING"],
-            "CRITICAL": interface_status_values["CRITICAL"],
+
+            "UP": interface_status_values[
+                "UP"
+            ],
+
+            "DOWN": interface_status_values[
+                "DOWN"
+            ],
+
+            "WARNING": interface_status_values[
+                "WARNING"
+            ],
+
+            "CRITICAL": interface_status_values[
+                "CRITICAL"
+            ],
         },
 
-        # Traffic per router.
+        # -----------------------------------------------------
+        # TRAFFIC PER DEVICE
+        # -----------------------------------------------------
+
         "device_traffic": {
+
             "labels": [
                 str(device)
-                for device in device_summary["device"].tolist()
+
+                for device
+                in device_summary[
+                    "device"
+                ].tolist()
             ],
+
             "inbound": [
-                round(float(value), 2)
-                for value in device_summary["in_mbps"].tolist()
+
+                round(
+                    float(value),
+                    2,
+                )
+
+                for value
+                in device_summary[
+                    "in_mbps"
+                ].tolist()
             ],
+
             "outbound": [
-                round(float(value), 2)
-                for value in device_summary["out_mbps"].tolist()
+
+                round(
+                    float(value),
+                    2,
+                )
+
+                for value
+                in device_summary[
+                    "out_mbps"
+                ].tolist()
             ],
         },
 
-        # Device status statistics.
+        # -----------------------------------------------------
+        # DEVICE STATUS
+        # -----------------------------------------------------
+
         "device_status": {
+
             "labels": [
                 "UP",
                 "DOWN",
                 "WARNING",
                 "CRITICAL",
             ],
+
             "values": [
-                device_status_values["UP"],
-                device_status_values["DOWN"],
-                device_status_values["WARNING"],
-                device_status_values["CRITICAL"],
+
+                device_status_values[
+                    "UP"
+                ],
+
+                device_status_values[
+                    "DOWN"
+                ],
+
+                device_status_values[
+                    "WARNING"
+                ],
+
+                device_status_values[
+                    "CRITICAL"
+                ],
+            ],
+
+            # Also expose named values so templates
+            # can directly use stats.device_status.UP etc.
+
+            "UP": device_status_values[
+                "UP"
+            ],
+
+            "DOWN": device_status_values[
+                "DOWN"
+            ],
+
+            "WARNING": device_status_values[
+                "WARNING"
+            ],
+
+            "CRITICAL": device_status_values[
+                "CRITICAL"
             ],
         },
 
-        # Interface traffic chart.
+        # -----------------------------------------------------
+        # INTERFACE TRAFFIC CHART
+        # -----------------------------------------------------
+
         "interface_labels": [
+
             str(item)
-            for item in interface_summary["label"].tolist()
+
+            for item
+            in interface_summary[
+                "label"
+            ].tolist()
         ],
 
         "interface_in": [
-            round(float(value), 2)
-            for value in interface_summary["in_mbps"].tolist()
+
+            round(
+                float(value),
+                2,
+            )
+
+            for value
+            in interface_summary[
+                "in_mbps"
+            ].tolist()
         ],
 
         "interface_out": [
-            round(float(value), 2)
-            for value in interface_summary["out_mbps"].tolist()
+
+            round(
+                float(value),
+                2,
+            )
+
+            for value
+            in interface_summary[
+                "out_mbps"
+            ].tolist()
         ],
 
-        # Device cards/table.
+        # -----------------------------------------------------
+        # INTERFACE STATUS TABLE
+        # -----------------------------------------------------
+
+        "interface_status": interface_status,
+
+        # -----------------------------------------------------
+        # DEVICE BREAKDOWN
+        # -----------------------------------------------------
+
         "device_breakdown": [
+
             {
-                "device": str(row["device"]),
-                "ip": str(row["ip"]),
-                "interfaces": int(row["interfaces"]),
-                "interfaces_up": int(row["interfaces_up"]),
-                "interfaces_down": int(row["interfaces_down"]),
-                "interfaces_critical": int(row["interfaces_critical"]),
-                "in_mbps": round(float(row["in_mbps"]), 2),
-                "out_mbps": round(float(row["out_mbps"]), 2),
-                "status": str(row["status"]),
+                "device": str(
+                    row["device"]
+                ),
+
+                "ip": str(
+                    row["ip"]
+                ),
+
+                "interfaces": int(
+                    row["interfaces"]
+                ),
+
+                "interfaces_up": int(
+                    row["interfaces_up"]
+                ),
+
+                "interfaces_down": int(
+                    row["interfaces_down"]
+                ),
+
+                "interfaces_critical": int(
+                    row["interfaces_critical"]
+                ),
+
+                "in_mbps": round(
+                    float(
+                        row["in_mbps"]
+                    ),
+                    2,
+                ),
+
+                "out_mbps": round(
+                    float(
+                        row["out_mbps"]
+                    ),
+                    2,
+                ),
+
+                "status": str(
+                    row["status"]
+                ),
             }
-            for row in device_summary.to_dict("records")
+
+            for row
+            in device_summary.to_dict(
+                "records"
+            )
         ],
+
+        # -----------------------------------------------------
+        # ALERTS
+        # -----------------------------------------------------
 
         "alerts": {
+
             "high_inbound": int(
-                (device_summary["in_mbps"] > INBOUND_THRESHOLD_MBPS).sum()
+                (
+                    device_summary[
+                        "in_mbps"
+                    ]
+                    > INBOUND_THRESHOLD_MBPS
+                ).sum()
             ),
+
             "high_outbound": int(
-                (device_summary["out_mbps"] > OUTBOUND_THRESHOLD_MBPS).sum()
+                (
+                    device_summary[
+                        "out_mbps"
+                    ]
+                    > OUTBOUND_THRESHOLD_MBPS
+                ).sum()
             ),
         },
     }
@@ -354,11 +762,15 @@ def compute_statistics(df):
 
     df = df.copy()
 
+    # Normalize column names.
     df.columns = [
-        str(column).strip().lower()
+        str(column)
+        .strip()
+        .lower()
         for column in df.columns
     ]
 
+    # Verify that this is an SNMP dataset.
     if {
         "device",
         "status",
