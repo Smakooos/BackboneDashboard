@@ -1,139 +1,220 @@
-# BackboneDashboard
+# Backbone Dashboard — IP Network Monitoring
 
-Network monitoring platform for the GNS3 backbone lab of the Network Architecture Department,
-Optimum Telecom Algérie (Djezzy). An SNMPv2c collector polls the four Cisco c2691 routers
-(CORE1, CORE2, EDGE1, EDGE2). A Flask application then presents availability, interface status,
-traffic analytics, rule-based alerts, CSV exports and PDF reports.
+A web-based network monitoring solution designed to collect, analyze, and visualize IP network metrics using SNMP, Python, and Flask.
 
-## Quick start (Windows PowerShell)
+Developed as part of my internship at **Optimum Telecom Algérie (OTA) — Djezzy**, within the Network Architecture Department.
+
+## Overview
+
+Backbone Dashboard provides a centralized interface for monitoring network devices and their interfaces in a simulated IP network environment. It combines SNMP-based data collection with traffic analysis and web-based visualization to provide a clearer view of network status and interface activity.
+
+The project demonstrates how network engineering and software development can be combined to build a lightweight network monitoring solution.
+
+## Key Features
+
+- **SNMP Monitoring:** Periodically collects device information, interface descriptions, operational status, and traffic counters.
+- **Network Traffic Analysis:** Calculates inbound and outbound interface traffic rates from successive SNMP counter measurements.
+- **Centralized Dashboard:** Displays network metrics, device information, interface status, and traffic visualizations.
+- **Analytics:** Processes collected measurements to provide an overview of network activity.
+- **Data Storage:** Records monitoring measurements in CSV format for subsequent processing and analysis.
+- **PDF Reporting:** Generates downloadable PDF reports containing network monitoring information.
+- **Automatic Refresh:** Refreshes the dashboard periodically to display updated collected data.
+
+## Architecture
+
+The solution follows a modular architecture that separates network monitoring, data processing, and visualization.
+
+```text
+Cisco Routers (GNS3)
+        |
+        | SNMPv2c
+        v
+Python SNMP Collector
+        |
+        v
+CSV Monitoring Data
+        |
+        v
+Python Data Processing
+        |
+        v
+Flask Web Application
+        |
+        +---- Dashboard
+        +---- Analytics
+        +---- PDF Reports
+```
+
+## Technologies
+
+| Category | Technologies |
+|---|---|
+| Network Simulation | GNS3 |
+| Network Devices | Cisco Routers |
+| Routing | OSPF |
+| Monitoring Protocol | SNMPv2c |
+| Data Collection | Python, PySNMP |
+| Data Processing | Pandas |
+| Backend | Flask |
+| Frontend | HTML, Bootstrap, JavaScript |
+| Reporting | ReportLab |
+| Data Storage | CSV |
+
+## Network Environment
+
+The monitoring solution was tested in a simulated network environment built with GNS3.
+
+The laboratory includes four main routers — CORE1, CORE2, EDGE1, and EDGE2 — interconnected through multiple links, along with servers used to test connectivity and generate network traffic.
+
+OSPF was configured in the laboratory, and SNMPv2c was enabled on the routers to expose monitoring information to the collector.
+
+**Note:** This is a simulated laboratory environment and does not represent Djezzy's production network.
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3
+- GNS3, if reproducing the network laboratory
+- Cisco router images that you are legally authorized to use
+- Network connectivity between the collector and the monitored devices
+- SNMPv2c configured on the monitored routers
+
+### Installation
+
+Clone the repository:
+
+```bash
+git clone <YOUR_REPOSITORY_URL>
+cd BackboneDashboard
+```
+
+Create and activate a virtual environment:
+
+**Windows PowerShell**
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+```
+
+Install the project's dependencies:
+
+```bash
 pip install -r requirements.txt
-
-# 1. Web application (works without GNS3: it reads the stored measurements)
-python app.py                                   # http://127.0.0.1:5000
-
-# 2. Collector, in a second terminal, while the GNS3 project is running
-$env:SNMP_COMMUNITY = "your-read-only-community"
-python -m collector.snmp_collector              # polls every 10 s, Ctrl+C to stop
-python -m collector.snmp_collector --once       # two cycles (baseline + one rate), then exit
-
-# Diagnostics and tests
-python -m tools.data_quality                    # read-only data audit
-python -B -m unittest discover -s tests -t .    # 76 tests, no network needed
 ```
 
-On Linux/macOS use `source .venv/bin/activate` and `export SNMP_COMMUNITY=...`.
+> Ensure that `requirements.txt` lists all required Python packages before publishing the repository.
 
-## Architecture
+### Configure SNMP
 
-```
-collector/snmp_collector.py   standalone process: SNMP polling → appends CSV files (never runs inside Flask)
-collector/rates.py            pure counter → rate logic (resets, wraps, reboots, gaps)
-config/monitoring.json        inventory, GNS3 topology, polling, thresholds, data exclusions (no secrets)
-settings.py                   loads config/monitoring.json + environment variables
-utils/parser.py               CSV parsing and normalization
-utils/datastore.py            cached, incremental, read-only access to the data files
-utils/analyser.py             single analysis engine: KPIs, availability, series, statistics, events
-utils/alerts.py               explicit alert rules
-utils/service.py              wires stores → analysis (cached per data version)
-app.py                        Flask pages + JSON API + CSV/PDF downloads
-reports/pdf_generator.py      ReportLab report; reports/charts.py vector charts
-templates/, static/           Djezzy-themed UI (Bootstrap 5, Chart.js 4, no build step)
-tools/data_quality.py         read-only diagnostics
-tests/                        unit + integration tests (synthetic data, mocked SNMP)
+Set the SNMP community string as an environment variable:
+
+**Windows PowerShell**
+
+```powershell
+$env:SNMP_COMMUNITY = "YOUR_SNMP_COMMUNITY"
 ```
 
-The dashboard, API and PDF all read from the same `NetworkAnalysis` object, so they always
-show the same numbers.
+Replace the example value with the community configured on your laboratory routers. Avoid committing real credentials or sensitive configuration details to GitHub.
 
-## Data files
+### Run the SNMP Collector
 
-| File | Written by | Content |
-|---|---|---|
-| `data/network_metrics.csv` | collector (append-only) | `timestamp, device, ip, interface, status, in_mbps, out_mbps`, one row per interface per cycle. Header optional. **An empty rate means "unknown"**, not zero. |
-| `data/poll_log.csv` | collector | One row per device per cycle: reachable 0/1, sysName, sysUpTime, duration, error. Used for exact availability. |
-| `data/collector_state.json` | collector | Latest sysName, sysUpTime, ifIndex, admin/oper status and speed per interface. |
+```bash
+python collector/snmp_collector.py
+```
 
-The web application never writes to these files. Existing data is preserved. Rows that must not
-be analysed are excluded through `data_quality.exclude_ranges` in `config/monitoring.json`, and the
-exclusion is reported in the UI and the PDF. Rows are never deleted.
+The collector periodically queries the configured network devices and records monitoring measurements in the CSV data file.
 
-### Measurement semantics
+### Run the Web Application
 
-* **Rate** = (counter now − counter before) × 8 ÷ real elapsed seconds, using 64-bit `ifHCIn/OutOctets`
-  (with a 32-bit fallback that handles wraps). The rate is *unknown* on the first poll, after a reboot
-  (sysUpTime went backwards), after a counter reset, after a gap longer than 300 s, or when the result
-  is impossible for the reported interface speed.
-* **Status** combines `ifAdminStatus` and `ifOperStatus`: `UP`, `DOWN`, `ADMIN_DOWN`,
-  `LOWER_LAYER_DOWN`, `TESTING`, `DORMANT`, `NOT_PRESENT`, `UNKNOWN`.
-* **Device reachability**: comes from the poll log when present. Otherwise it is inferred: a device
-  with no rows in a cycle where other devices have rows did not answer. The UI always says which
-  source was used.
-* **Stale data**: if the latest cycle is older than `stale_after_seconds`, every page and the PDF say
-  so and present values as the last known state.
-* **Throughput** sums physical interfaces only. Vlan/Loopback interfaces are excluded because an SVI
-  carries traffic that is already counted on its switchports.
-* **Time ranges** (1 h / 24 h / 7 d / 30 d / all / custom) are measured back from the latest
-  measurement, and every view prints the exact period it used.
-* **Utilization %** is computed only when the router reports `ifHighSpeed`. Capacity is never
-  assumed. Otherwise the absolute Mbps thresholds apply.
+Open another terminal, activate the same virtual environment, and run:
 
-## Configuration
+```bash
+python app.py
+```
 
-`config/monitoring.json` holds the device inventory, topology (copied from `ResISP.gns3`),
-polling parameters, thresholds, logical-interface prefixes and data exclusions.
+Then open the following address in your browser:
 
-Environment variables (all optional):
+```text
+http://127.0.0.1:5000
+```
 
-| Variable | Default | Used by |
-|---|---|---|
-| `SNMP_COMMUNITY` | lab default `BackboneRead` | collector only (never shown in the UI, logs or reports) |
-| `SNMP_PORT` | `161` | collector |
-| `SNMP_TIMEOUT` | `polling.timeout_seconds` (2) | collector |
-| `SNMP_RETRIES` | `polling.retries` (1) | collector |
-| `SNMP_POLL_INTERVAL` | `polling.interval_seconds` (10) | collector, analysis |
-| `STALE_AFTER_SECONDS` | `polling.stale_after_seconds` (60) | analysis |
-| `BACKBONE_CONFIG` | `config/monitoring.json` | both |
-| `BACKBONE_DATA_DIR` | `data/` | both |
-| `METRICS_FILE` (alias `SNMP_DATA_FILE`) | `data/network_metrics.csv` | both |
-| `POLL_LOG_FILE` | `data/poll_log.csv` | both |
-| `COLLECTOR_STATE_FILE` | `data/collector_state.json` | both |
-| `BACKBONE_LOG_DIR` | `logs/` | collector (rotating `collector.log`) |
-| `LOG_LEVEL` | `INFO` | both |
-| `FLASK_SECRET_KEY` | random per process | web |
-| `FLASK_DEBUG` | `false` | web (never enable outside development) |
-| `FLASK_HOST` / `FLASK_PORT` | `127.0.0.1` / `5000` | web |
+The collector should be running and the monitoring data file should be available for the dashboard to display current measurements.
 
-## Pages and API
+## Project Structure
 
-Pages: Overview, Devices (+ device details), Interfaces (+ interface details), Analytics,
-Alerts & events, Reports, Configuration (read-only), About, FAQ.
+```text
+BackboneDashboard/
+├── app.py
+├── collector/
+│   └── snmp_collector.py
+├── data/
+│   ├── sample.csv
+│   └── network_metrics.csv
+├── reports/
+│   └── pdf_generator.py
+├── static/
+│   └── js/
+│       └── dashboard.js
+├── templates/
+│   ├── dashboard.html
+│   ├── analytics.html
+│   ├── reports.html
+│   ├── project.html
+│   └── faq.html
+├── utils/
+│   ├── parser.py
+│   └── analyser.py
+└── README.md
+```
 
-JSON API (read-only, validated parameters): `/api/status`, `/api/health`, `/api/overview`,
-`/api/interfaces`, `/api/traffic`, `/api/analytics`, `/api/devices/<name>`, `/api/interface`,
-`/api/alerts`. Common parameters: `range=1h|24h|7d|30d|all|custom`, `start`, `end`, `device`,
-`interface`.
+## Traffic Rate Calculation
 
-Downloads: `/reports/download?range=…&device=…` (PDF) and `/export/metrics.csv?range=…&device=…&interface=…`.
+The collector calculates interface traffic rates by comparing SNMP counter values collected at successive polling intervals.
 
-## Dependencies
+Let \(C_t\) be the counter value at the current poll and \(C_{t-1}\) the previous value.
 
-No new runtime dependency: Flask, pandas, PySNMP and ReportLab, as before. Bootstrap, Bootstrap Icons
-and Chart.js load from the jsDelivr CDN. The PDF embeds Segoe UI (Windows) or DejaVu Sans (Linux)
-when available and falls back to Helvetica otherwise.
+\[
+\Delta C = C_t - C_{t-1}
+\]
 
-## Known limitations
+The traffic rate in bits per second is calculated as:
 
-* Live SNMP polling could not be verified against running routers during this refactoring. The
-  collector's success path is covered by mocked-SNMP tests, and its timeout path was exercised
-  against the (stopped) lab.
-* The stored history pre-dates the poll log, so availability for it is *inferred*. Interface speed,
-  sysName and sysUpTime only appear once the updated collector runs.
-* The CSV store re-parses only appended bytes, but keeps all history in memory. That is fine for
-  weeks of lab data. For months of continuous polling, migrating to SQLite (indexed time queries,
-  retention) is the recommended next step.
-* There is no authentication: run the web app on localhost or a trusted lab network only.
-  Configuration is therefore read-only in the UI.
+\[
+\text{Rate (bps)} = \frac{\Delta C \times 8}{\Delta t}
+\]
+
+The result is converted to megabits per second (Mbps) for display.
+
+The first measurement establishes a baseline. Counter resets or negative counter differences are handled to avoid reporting invalid traffic rates.
+
+## Testing and Validation
+
+The solution was tested through several stages:
+
+- Network connectivity checks between laboratory devices.
+- Routing verification using ping and traceroute.
+- SNMP communication and retrieval of device and interface information.
+- Validation of periodic data collection and CSV recording.
+- Verification of traffic-rate calculations.
+- Validation of dashboard visualizations and PDF report generation.
+
+## Limitations and Future Improvements
+
+The current implementation is intended as a lightweight monitoring prototype. Potential improvements include:
+
+- Replacing CSV storage with a database for larger monitoring histories.
+- Adding configurable thresholds and automated alerts.
+- Implementing live updates without full-page refreshes.
+- Expanding monitoring to additional devices and network metrics.
+- Introducing historical trend analysis and anomaly detection.
+
+## Author
+
+**Noureddine Bouzid**  
+Computer Engineering Student — École Nationale Supérieure d’Informatique (ESI), Algiers
+
+## Acknowledgment
+
+Developed during an internship at **Optimum Telecom Algérie (OTA) — Djezzy**, within the Network Architecture Department.
