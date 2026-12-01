@@ -1,9 +1,56 @@
 {% extends "base.html" %}
-
+{% block crumb %}<div class="crumb">Project</div>{% endblock %}
 {% block content %}
+{% set faqs = [
+  ('Who am I?', 'I am <strong>Bouzid Noureddine</strong>, a 20-year-old student at <strong>ESI</strong> in Algeria. I live in Algeria and I am passionate about networks, technology, and building practical solutions. I created this dashboard as a first immersive experience in the world of real projects, where I could combine learning, design, and technical implementation.'),
+  ('What is this project about?', 'This project is a network monitoring dashboard for a simulated IP backbone. It collects interface status and traffic counters from the routers over SNMP, computes traffic rates, and presents availability, traffic analytics, alerts and PDF reports.'),
+  ('What is the internship context of this project?', 'This dashboard was developed during a <strong>two-week internship at Djezzy</strong> (Optimum Telecom Algérie), Network Architecture Department, under the supervision of <strong>Sofiane Saidi</strong>. The internship aimed to explore how data can be analyzed and transformed into a useful digital experience through a practical and professional project.'),
+  ('Why does the dashboard say "stale" or "last known"?', 'The routers run in a GNS3 lab. When the lab or the collector is stopped, no new measurements arrive. The dashboard then shows the state at the latest collection cycle and says so explicitly, instead of presenting old values as live.'),
+  ('Why is some traffic shown as "—" instead of 0?', 'A traffic rate needs two consecutive counter readings. After a start, a reboot, a counter reset or a long outage the rate cannot be measured correctly, so it is reported as unknown — never as zero traffic.'),
+  ('What tools were used to build this dashboard?', '<strong>Python</strong>, <strong>Flask</strong> for the web application, <strong>PySNMP</strong> (SNMPv2c) for collection, <strong>Pandas</strong> for analysis, <strong>Chart.js</strong> and <strong>Bootstrap</strong> for the interface, <strong>ReportLab</strong> for PDF reports, and <strong>GNS3</strong> for the network simulation.'),
+] %}
+<section class="hero mb-section">
+  <div class="row g-4 align-items-center">
+    <div class="col-lg-8">
+      <div class="eyebrow mb-2">Frequently asked questions</div>
+      <h2 style="font-size:22px;font-weight:700">Everything you need to know about me, the project, and the experience</h2>
+      <p class="muted mb-0">This section gathers the most important information about the person behind the project, the school, the internship, and the tools used to build this dashboard.</p>
+    </div>
+    <div class="col-lg-4 text-lg-end">
+      <img src="{{ url_for('static', filename='logoESI.png') }}" alt="ESI logo" style="max-width:120px">
+    </div>
+  </div>
+</section>
 
-<h2>FAQ</h2>
-
-<p>Coming Soon...</p>
-
+<section class="panel">
+  <div class="accordion accordion-flush" id="faqAccordion">
+    {% for q, a in faqs %}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ loop.index }}" aria-expanded="false">{{ q }}</button>
+      </h2>
+      <div id="faq{{ loop.index }}" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+        <div class="accordion-body muted">{{ a|safe }}</div>
+      </div>
+    </div>
+    {% endfor %}
+    <div class="accordion-item">
+      <h2 class="accordion-header"><button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faqEsi">What is ESI Algiers?</button></h2>
+      <div id="faqEsi" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+        <div class="accordion-body muted"><strong>ESI</strong>, the Higher National School of Computer Science, is one of the most prestigious engineering schools in Algeria. It is known for its strong focus on computer science, software engineering, and advanced technical education. It prepares students to excel in the digital and technological world.</div>
+      </div>
+    </div>
+    <div class="accordion-item">
+      <h2 class="accordion-header"><button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faqContact">How can I contact you?</button></h2>
+      <div id="faqContact" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+        <div class="accordion-body muted">You can connect with me through my professional and technical profiles:
+          <ul class="mt-2 mb-0">
+            <li><a href="https://www.linkedin.com/in/noureddinebzd/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="https://github.com/Smakooos" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 {% endblock %}

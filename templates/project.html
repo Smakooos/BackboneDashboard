@@ -1,9 +1,45 @@
 {% extends "base.html" %}
-
+{% block crumb %}<div class="crumb">Project</div>{% endblock %}
 {% block content %}
+<section class="grid grid-main mb-section">
+  <div class="hero">
+    <div class="eyebrow mb-2">About the project</div>
+    <h2 style="font-size:24px;font-weight:700;margin-bottom:14px">A practical internship dashboard built to turn data into insight</h2>
+    <p class="prose mb-3">
+      This project is a web-based dashboard designed to present backbone network data in a clear, interactive, and professional way. It helps transform raw information into understandable visuals, summaries, and downloadable reports that can support analysis and decision-making.
+    </p>
+    <p class="prose mb-3">
+      It is part of a two-week internship at Djezzy (Optimum Telecom Algérie), within the Network Architecture Department, supervised by Sofiane Saidi. The main goal of this experience was to discover how technical data can be organized, interpreted, and presented through a real-world web application. The project aims to strengthen analytical thinking, improve presentation skills, and demonstrate how modern tools can be used to simplify complex information.
+    </p>
+    <div class="d-flex flex-wrap gap-2">
+      <span class="tag red">Internship project</span><span class="tag">SNMP monitoring</span><span class="tag">Data visualization</span><span class="tag">GNS3 lab</span>
+    </div>
+  </div>
+  <div class="panel">
+    <img src="{{ url_for('static', filename='photoAboutMe.png') }}" alt="Portrait of Noureddine Bouzid" class="img-fluid" style="border-radius:10px 10px 0 0;max-height:320px;width:100%;object-fit:cover">
+    <div class="panel-body">
+      <h3 style="font-size:16px;font-weight:700">About me</h3>
+      <p class="muted mb-2">I am Bouzid Noureddine, a student at ESI, the Higher National School of Computer Science, located in Algiers. I am passionate about networks, technology, and the practical side of software development.</p>
+      <p class="muted mb-2">I created this dashboard as a first immersive experience in building a complete product that combines analysis, design, and implementation. This internship gave me the opportunity to explore a professional environment and better understand how ideas become useful digital solutions.</p>
+      <p class="fw-semibold mb-0">My goal is to keep learning, improve my technical skills, and contribute to meaningful projects in the future.</p>
+    </div>
+  </div>
+</section>
 
-<h2>Project</h2>
+<section class="panel mb-section">
+  <div class="panel-head"><h2>How it works</h2></div>
+  <div class="panel-body">
+    <div class="grid grid-3">
+      <div><div class="eyebrow mb-1">1 · Collect</div><p class="muted mb-0">A standalone Python collector polls the four Cisco c2691 routers (CORE1, CORE2, EDGE1, EDGE2) over SNMPv2c: sysName, sysUpTime, ifDescr, ifAdminStatus, ifOperStatus, 64-bit ifHC counters and ifHighSpeed.</p></div>
+      <div><div class="eyebrow mb-1">2 · Compute</div><p class="muted mb-0">Rates are derived from counter differences over the real elapsed time. First polls, counter resets, reboots and long gaps produce an explicit "unknown" instead of a misleading zero.</p></div>
+      <div><div class="eyebrow mb-1">3 · Analyse &amp; report</div><p class="muted mb-0">A single analysis engine (Pandas) feeds the dashboard, the JSON API, alerts and the PDF report, so every number is calculated the same way everywhere.</p></div>
+    </div>
+  </div>
+</section>
 
-<p>Coming Soon...</p>
-
+<section class="grid grid-3">
+  <div class="panel panel-body"><h3 style="font-size:15px;font-weight:700">Project purpose</h3><p class="muted mb-0">To provide a clean, interactive interface for visualizing technical data and generating useful reports.</p></div>
+  <div class="panel panel-body"><h3 style="font-size:15px;font-weight:700">Learning focus</h3><p class="muted mb-0">To strengthen analytical thinking, dashboard design, and practical web development skills.</p></div>
+  <div class="panel panel-body"><h3 style="font-size:15px;font-weight:700">Future vision</h3><p class="muted mb-0">To continue building intelligent and useful tools that can be applied in real professional environments.</p></div>
+</section>
 {% endblock %}

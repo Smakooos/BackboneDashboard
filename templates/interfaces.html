@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block crumb %}<div class="crumb">Monitoring</div>{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>Interface monitoring</h2>
+    <span class="sub" id="countNote"></span>
+    <div class="tools filters">
+      <input type="search" class="form-control form-control-sm" id="search" placeholder="Search interface, device or peer…" aria-label="Search">
+      <select class="form-select form-select-sm" id="device" aria-label="Device">
+        <option value="">All devices</option>
+        {% for d in inventory %}<option value="{{ d.name }}">{{ d.name }}</option>{% endfor %}
+      </select>
+      <select class="form-select form-select-sm" id="status" aria-label="Status">
+        <option value="">Any status</option><option value="up">Up</option><option value="down">Down</option>
+        <option value="admin_down">Admin down</option><option value="other">Other</option><option value="stale">Last known (device unreachable)</option>
+      </select>
+      <select class="form-select form-select-sm" id="kind" aria-label="Type">
+        <option value="">All types</option><option value="cabled">Cabled in topology</option>
+        <option value="physical">Physical</option><option value="logical">Logical (Vlan/Loopback)</option>
+        <option value="traffic">Carrying traffic</option><option value="unknown">Rate unknown</option>
+      </select>
+    </div>
+  </div>
+  <div class="panel-body flush table-wrap table-scroll" style="max-height:72vh">
+    <table class="data-table" id="table">
+      <thead><tr>
+        <th data-sort="device">Device</th><th data-sort="interface">Interface</th><th data-sort="status">Operational status</th>
+        <th data-sort="peer">Connected to (GNS3)</th>
+        <th class="num" data-sort="in_mbps">Inbound</th><th class="num" data-sort="out_mbps">Outbound</th>
+        <th data-sort="traffic_level">Traffic level</th><th data-sort="last_update">Last update</th>
+      </tr></thead>
+      <tbody id="body"><tr><td colspan="8"><div class="empty">Loading…</div></td></tr></tbody>
+    </table>
+  </div>
+  <div class="panel-body small-note">
+    "—" means the rate is unknown (first poll after start, counter reset or missing counter) — it is never shown as 0.
+    Traffic level uses utilization when the router reports the interface speed, otherwise absolute thresholds (see Configuration).
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/interfaces.js') }}"></script>{% endblock %}

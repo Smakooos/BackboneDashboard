@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block crumb %}<div class="crumb">Monitoring</div>{% endblock %}
+{% block content %}
+<section class="grid grid-kpi mb-section" id="deviceCards">
+  {% for d in inventory %}<div class="panel device-card"><h3>{{ d.name }}</h3><div class="meta mono">{{ d.ip }}</div><div class="skeleton mt-3" style="height:60px"></div></div>{% endfor %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>SNMP availability &amp; throughput</h2>
+    <span class="sub" id="availSub"></span>
+    <div class="tools"><div id="range" class="filters"></div></div>
+  </div>
+  <div class="panel-body small-note pb-0" id="periodNote"></div>
+  <div class="panel-body flush table-wrap">
+    <table class="data-table" id="availTable">
+      <thead><tr>
+        <th data-sort="device">Device</th>
+        <th class="num" data-sort="availability_pct">Availability</th>
+        <th class="num" data-sort="reachable_cycles">Reachable cycles</th>
+        <th class="num" data-sort="in_avg">Avg in</th><th class="num" data-sort="in_max">Peak in</th>
+        <th class="num" data-sort="out_avg">Avg out</th><th class="num" data-sort="out_max">Peak out</th>
+        <th class="num" data-sort="in_p95">P95 in</th><th class="num" data-sort="out_p95">P95 out</th>
+      </tr></thead>
+      <tbody id="availBody"><tr><td colspan="9"><div class="empty">Loading…</div></td></tr></tbody>
+    </table>
+  </div>
+  <div class="panel-body small-note">
+    Availability = cycles in which the device answered SNMP ÷ collection cycles in the period. Periods when the
+    collector was not running are not counted as downtime (see coverage). Throughput = sum of the device's physical interface rates per cycle.
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/devices.js') }}"></script>{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block body_attrs %}data-device="{{ device.name }}" data-interface="{{ interface }}"{% endblock %}
+{% block crumb %}<div class="crumb"><a href="{{ url_for('interfaces') }}">Interfaces</a> / <a href="{{ url_for('device_detail', name=device.name) }}">{{ device.name }}</a></div>{% endblock %}
+{% block content %}
+<section class="grid grid-main mb-section">
+  <div class="panel">
+    <div class="panel-head"><h2>Interface</h2><span id="statusBadge"></span>
+      <div class="tools"><a class="btn btn-sm btn-ghost" id="csvLink" href="#"><i class="bi bi-filetype-csv"></i> Export CSV</a></div>
+    </div>
+    <div class="panel-body"><dl class="kv" id="info"><dt>Device</dt><dd>{{ device.name }}</dd><dt>Interface</dt><dd>{{ interface }}</dd></dl></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Warnings</h2></div>
+    <div class="panel-body flush" id="alerts"><div class="empty">Loading…</div></div>
+  </div>
+</section>
+
+<section class="panel mb-section">
+  <div class="panel-head"><h2>Traffic history</h2><div class="tools"><div id="range" class="filters"></div></div></div>
+  <div class="panel-body pb-0"><div class="grid grid-kpi" id="stats"></div></div>
+  <div class="panel-body small-note pb-0" id="periodNote"></div>
+  <div class="panel-body"><div class="chart-box tall"><canvas id="chart" aria-label="Interface traffic history"></canvas></div></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Status changes in period</h2></div>
+  <div class="panel-body flush table-wrap table-scroll">
+    <table class="data-table"><thead><tr><th>Time</th><th>Severity</th><th>Event</th></tr></thead><tbody id="events"></tbody></table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/interface.js') }}"></script>{% endblock %}
