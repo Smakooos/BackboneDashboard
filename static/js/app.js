@@ -4,6 +4,7 @@
 
   const BD = {};
   window.BD = BD;
+  BD.POLL_MS = 10000;  // matches the collector's default polling interval
 
   // ------------------------------------------------------------ escaping
   BD.esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => (
@@ -315,20 +316,34 @@
     backdrop?.addEventListener("click", () => toggle(false));
 
     document.getElementById("refreshBtn")?.addEventListener("click", () => BD.refresh());
+
+    // AJAX polling: a light /api/status call every 10 s. The page's heavy data
+    // is re-fetched and charts redrawn only when the collector wrote new data.
+    let version = null, busy = false;
+    async function poll(force) {
+      if (busy) return;
+      busy = true;
+      try {
+        const s = await BD.api("/api/status");
+        BD.showFreshness(s.freshness);
+        BD.setAlertCount(s.counts);
+        if (version !== null && (force || s.version !== version)) await BD.refresh();
+        version = s.version;
+      } catch (e) { /* network hiccup: keep the current view, retry next tick */ }
+      finally { busy = false; }
+    }
+    poll(false);  // page loaders already ran once on load
+
     const auto = document.getElementById("autoRefresh");
     if (auto) {
       auto.checked = localStorage.getItem("bd.autoRefresh") !== "off";
-      auto.addEventListener("change", () => localStorage.setItem("bd.autoRefresh", auto.checked ? "on" : "off"));
-      setInterval(() => { if (auto.checked && !document.hidden) BD.refresh(); }, 15000);
-    }
-    // Pages without their own data loader still show freshness + alert count.
-    if (!document.body.dataset.ownFreshness) {
-      BD.onRefresh(async () => {
-        try {
-          const h = await BD.api("/api/status");
-          BD.showFreshness(h.freshness); BD.setAlertCount(h.counts);
-        } catch (e) { /* non-critical */ }
+      auto.addEventListener("change", () => {
+        localStorage.setItem("bd.autoRefresh", auto.checked ? "on" : "off");
+        if (auto.checked) poll(false);
       });
+      setInterval(() => { if (auto.checked && !document.hidden) poll(false); }, BD.POLL_MS);
+      // Catch up immediately when the user comes back to the tab.
+      document.addEventListener("visibilitychange", () => { if (!document.hidden && auto.checked) poll(false); });
     }
   });
 })();

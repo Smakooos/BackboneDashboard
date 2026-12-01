@@ -164,7 +164,11 @@ def create_app(settings: Settings | None = None) -> Flask:
     @app.route("/api/status")
     def api_status():
         a = analysis()
-        return jsonify({"freshness": a.freshness, "counts": alert_counts(active_alerts(a))})
+        f = a.freshness
+        # Changes only when new measurements arrive or the data turns stale/fresh,
+        # so clients can skip re-downloading heavy payloads in between.
+        version = f"{f.get('last_poll')}|{len(a.df)}|{len(a.poll_log)}|{int(f['is_fresh'])}"
+        return jsonify({"freshness": f, "counts": alert_counts(active_alerts(a)), "version": version})
 
     @app.route("/api/overview")
     def api_overview():

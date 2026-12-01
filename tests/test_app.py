@@ -113,6 +113,20 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.client.get("/dashboard").status_code, 301)
 
 
+class StatusVersionTests(unittest.TestCase):
+    def test_version_changes_only_when_new_data_arrives(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = make_settings(tmp)
+            write_csv(settings.metrics_file, cycle_rows(T0))
+            client = create_app(settings).test_client()
+            first = strict_json(client.get("/api/status").data)["version"]
+            self.assertEqual(strict_json(client.get("/api/status").data)["version"], first)
+            with settings.metrics_file.open("a", encoding="utf-8") as handle:
+                for r in cycle_rows(T0 + timedelta(seconds=10)):
+                    handle.write(",".join(str(v) for v in [r[0].isoformat(), *r[1:]]) + "\n")
+            self.assertNotEqual(strict_json(client.get("/api/status").data)["version"], first)
+
+
 class EmptyDataAppTests(unittest.TestCase):
     def test_app_works_without_any_data_file(self):
         with tempfile.TemporaryDirectory() as tmp:
